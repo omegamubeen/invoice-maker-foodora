@@ -1683,7 +1683,7 @@ function pdfMuster(rate){
   if(rate===0){
     need(12);
     doc.setFont("helvetica","bold").setFontSize(10).setTextColor(...GREY)
-       .text("Umsatzsteuerhinweis für die Zustellleistungen laut Vorlage:",L,y);
+       .text("Umsatzsteuerhinweis für die Zustellleistungen:",L,y);
     doc.setFont("helvetica","normal").text("Keine Umsatzsteuer gemäß § 6 Abs. 1 Z 27 UStG 1994.",L,y+5.6);
   }
   return doc;
