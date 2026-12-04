@@ -1,5 +1,5 @@
 // Simple offline cache for the invoice maker PWA
-const CACHE = "invoice-maker-v14";
+const CACHE = "invoice-maker-v16";
 const ASSETS = [
   "./",
   "./index.html",
