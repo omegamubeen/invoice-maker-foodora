@@ -138,6 +138,13 @@
     display:flex;align-items:center;justify-content:center;gap:9px;
     transition:transform .12s,box-shadow .15s;
   }
+  .pdfseg{display:flex;align-items:center;gap:4px;margin-top:16px;padding:3px;border-radius:99px;background:rgba(255,255,255,.16)}
+  .pdfseg-l{padding:0 8px 0 10px;font-size:.62rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.75);white-space:nowrap}
+  .pdfseg button{flex:1;border:none;cursor:pointer;background:transparent;color:#fff;font:inherit;font-size:.8rem;font-weight:700;padding:8px 10px;border-radius:99px}
+  .pdfseg button.on{background:#fff;color:var(--brand-deep)}
+  .pdfseg.pro{margin-top:0;background:var(--surface);box-shadow:var(--shadow-tile)}
+  .pdfseg.pro button{color:var(--ink)}
+  .pdfseg.pro button.on{background:var(--ink);color:#fff}
   .hero-btn:hover{box-shadow:0 10px 24px rgba(25,16,70,.28)}
   .hero-btn:active{transform:scale(.98)}
   .hero-btn svg{width:18px;height:18px}
@@ -535,6 +542,11 @@
     <div class="hero-label">Gesamtbetrag</div>
     <div class="hero-sum" id="heroSum">€ 0,00</div>
     <div class="hero-sub" id="heroSub"></div>
+    <div class="pdfseg" role="group" aria-label="PDF-Vorlage">
+      <span class="pdfseg-l">PDF-Vorlage</span>
+      <button type="button" data-style="muster">Muster</button>
+      <button type="button" data-style="old">Alt</button>
+    </div>
     <button class="hero-btn" id="makePdf" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
       <span>PDF erstellen</span>
@@ -584,6 +596,12 @@
       <div><label>Leistungszeitraum von</label><input id="iFrom" data-k="iFrom" type="date"></div>
       <div><label>Leistungszeitraum bis</label><input id="iTo" data-k="iTo" type="date"></div>
       <div class="full"><label>Leistungsbeschreibung</label><textarea id="iDesc" data-k="iDesc"></textarea></div>
+      <div class="full"><label>PDF-Vorlage</label>
+        <div class="pdfseg pro" role="group" aria-label="PDF-Vorlage">
+          <button type="button" data-style="muster">Muster</button>
+          <button type="button" data-style="old">Alt</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -696,7 +714,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 const pad = n => String(n).padStart(2,"0");
 
 const DEFAULTS = {
-  mode:"easy", lang:"de",
+  mode:"easy", lang:"de", pdfStyle:"muster",
   sName:"Ahsan Muhammad", sJob:"Güterbeförderung mit Kraftfahrzeugen",
   sStreet:"Fabrikstraße 14/2", sCity:"4600 Wels",
   sGisa:"38298813", sPhone:"", sVat:"0", basePay:"5,70",
@@ -779,6 +797,7 @@ const EN_MAP = {
   "Leistungszeitraum von":"Service period from","Leistungszeitraum bis":"Service period to",
   "Zeitraum von":"Period from","Zeitraum bis":"Period to",
   "Leistungsbeschreibung":"Service description",
+  "PDF-Vorlage":"PDF layout","Muster":"Template","Alt":"Old",
   "Beschreibung":"Description","Menge":"Quantity","Preis €":"Price €",
   "Kontoinhaber":"Account holder","IBAN":"IBAN","BIC":"BIC","Verwendungszweck":"Payment reference",
   "＋ Position hinzufügen":"＋ Add line item",
@@ -809,7 +828,7 @@ const i18nNodes = [];
 document.querySelectorAll(
   "label, section>h2, .easyhint, .hint, .hero-label, .sec-title h3, .dhead h3, " +
   "#makePdf span, #addItem, #openDrawer, #importBtn, #newInvoiceBtn, #mEasy, #mPro, .totals div span:first-child, " +
-  ".hello .hi, .foot .priv, .im-h, .im-t, .im-s, .im-cancel"
+  ".hello .hi, .foot .priv, .im-h, .im-t, .im-s, .im-cancel, .pdfseg button, .pdfseg-l"
 ).forEach(el=>{
   const n = el.firstChild;
   if(n && n.nodeType===3 && n.nodeValue.trim())
@@ -885,6 +904,8 @@ const itemsBox = document.getElementById("items");
 function lineTotal(it){ return it.q==="" ? toNum(it.p) : toNum(it.q)*toNum(it.p); }
 function isBaseOrder(it){ return /base\s*order/i.test(it.d||""); }
 function isOrderBonus(it){ return /bonus/i.test(it.d||""); }
+/* tips are a pass-through item: listed separately on the PDF and never taxed */
+function isTip(it){ return /trinkgeld|\btips?\b/i.test(it.d||""); }
 function syncBonusQuantities(source){
   if(!isBaseOrder(source)) return;
   S.items.forEach((it,index)=>{
@@ -947,7 +968,8 @@ function animateSum(target){
 function calc(){
   const net = S.items.reduce((a,it)=>a+lineTotal(it),0);
   const rate = toNum(S.sVat);
-  const vat = net*rate/100, sum = net+vat;
+  const taxable = S.pdfStyle==="old" ? net : S.items.reduce((a,it)=>a+(isTip(it)?0:lineTotal(it)),0);   // template layout: tips are never taxed
+  const vat = taxable*rate/100, sum = net+vat;
   document.querySelectorAll("#items .amt").forEach((el,i)=>el.textContent = eur(lineTotal(S.items[i])));
   document.getElementById("tNet").textContent = eur(net);
   document.getElementById("tVatLbl").textContent = `${t("Umsatzsteuer (USt)")} ${rate.toLocaleString("de-AT")} %`;
@@ -1201,7 +1223,62 @@ async function pdfLines(pdf){
 const de2iso=v=>{const m=(v||"").match(/(\d{2})\.(\d{2})\.(\d{4})/);return m?`${m[3]}-${m[2]}-${m[1]}`:null;};
 const moneyIn=v=>{const m=(v||"").match(/\d[\d.]*,\d{2}/);return m?m[0]:null;};
 
+/* layout since 12/2026 (partner template): RECHNUNGSAUSSTELLER / RECHNUNGSEMPFÄNGER box, Leistung-table, tips below */
+function parseInvoiceLinesTemplate(L){
+  const d={};
+  const find=(re,from=0)=>{for(let i=from;i<L.length;i++) if(re.test(L[i].text)) return i; return -1;};
+  let m;
+  L.forEach(l=>{
+    if((m=l.text.match(/^Rechnung Nr\.\s*(.+)$/))) d.iNo=m[1].trim();
+    else if((m=l.text.match(/^Ausstellungsdatum:\s*(\d{2}\.\d{2}\.\d{4})/))) d.iDate=de2iso(m[1]);
+    else if((m=l.text.match(/^Leistungszeitraum:\s*(\d{2}\.\d{2}\.\d{4})\s+bis\s+(\d{2}\.\d{2}\.\d{4})/))){ d.iFrom=de2iso(m[1]); d.iTo=de2iso(m[2]); }
+  });
+  const iBox=find(/RECHNUNGSAUSSTELLER/), iHead=find(/^Leistung\s+Menge\s+Einzelpreis\s+Betrag/);
+  if(iBox>=0){
+    /* box text starts 2 mm inside the box (x≈19 / x≈107); the heading below starts at the margin (x≈17) */
+    const snd=[], rec=[], desc=[];
+    for(let i=iBox+1;i<(iHead>=0?iHead:L.length);i++){
+      const its=L[i].items;
+      if(its[0].x<18.3 && !desc.length && !snd.length && !rec.length) continue;
+      if(its[0].x<18.3 || desc.length){ desc.push(L[i].text); continue; }
+      const left=its.filter(x=>x.x<100), right=its.filter(x=>x.x>=100);
+      if(left.length) snd.push(left.map(x=>x.s).join(" "));
+      if(right.length) rec.push(right.map(x=>x.s).join(" "));
+    }
+    const rest=[];
+    snd.forEach(t=>{ const g=t.match(/^GISA:\s*(.*)$/i); if(g) d.sGisa=g[1].trim(); else rest.push(t); });
+    const cityI=rest.findIndex(t=>/^\d{4,5}\s+\S/.test(t));
+    if(rest.length) d.sName=rest[0];
+    if(cityI>=1){ d.sCity=rest[cityI]; if(cityI>=2) d.sStreet=rest[cityI-1]; }
+    if(rec.length){ d.rName=rec[0]; d.rAddr=rec.slice(1).join("\n"); }
+    if(desc.length) d.iDesc=desc.join(" ").trim();
+  }
+  if(iHead>=0){
+    const items=[];
+    const iEnd=find(/^(Netto-Gesamtbetrag|Rechnungsbetrag für Zustellleistungen)/,iHead);
+    for(let i=iHead+1;i<(iEnd>=0?iEnd:L.length);i++){
+      const l=L[i];
+      if(/^Leistung\s+Menge\s+Einzelpreis\s+Betrag/.test(l.text)) continue;   // repeated header on page 2+
+      const desc=l.items.filter(x=>x.x<100).map(x=>x.s).join(" ");
+      const qty=l.items.find(x=>x.x2>100&&x.x2<=128), price=l.items.find(x=>x.x2>128&&x.x2<=161), tot=l.items.find(x=>x.x2>161);
+      if(tot){
+        const total=moneyIn(tot.s), flat=!qty || /pauschal/i.test(qty.s);
+        items.push({d:desc, q:flat?"":qty.s.replace(/\s/g,""), p:flat?(total||"0,00"):(moneyIn(price&&price.s)||total||"0,00")});
+      } else if(items.length && desc){ items[items.length-1].d+=" "+desc; }   // wrapped description
+    }
+    const iTip=find(/^Weiterleitung foodora-Kundentrinkgeld/);
+    if(iTip>=0){ const tip=moneyIn(L[iTip].text.replace(/^.*HKN-Abrechnung/,"")); if(tip) items.push({d:"Kunden-Trinkgeld (App Tips)",q:"",p:tip}); }
+    if(items.length) d.items=items;
+  }
+  const iv=find(/^Umsatzsteuer\s*\(USt\)/);
+  if(iv>=0){ const v=L[iv].text.match(/([\d.,]+)\s*%/); if(v) d.sVat=v[1].replace(/\./g,""); }
+  else if(find(/^Keine Umsatzsteuer gemäß/)>=0) d.sVat="0";
+  Object.keys(d).forEach(k=>{ if(d[k]==null) delete d[k]; });
+  return d;
+}
+
 function parseInvoiceLines(L){
+  if(L.some(l=>/RECHNUNGSAUSSTELLER/.test(l.text))) return parseInvoiceLinesTemplate(L);
   const d={};
   const find=(re,from=0)=>{for(let i=from;i<L.length;i++) if(re.test(L[i].text)) return i; return -1;};
   const findItem=str=>L.findIndex(l=>l.items.some(i=>i.s===str));   // markers can share a row with other columns
@@ -1294,11 +1371,11 @@ function parseInvoiceLines(L){
 function parseInvoiceText(txt){
   const g=re=>{const m=txt.match(re);return m?m[1].trim():null;};
   const d={};
-  d.iNo=g(/Rechnungsnummer:\s*\n?\s*([^\n]+)/);
-  const dat=g(/Rechnungsdatum:\s*\n?\s*([\d.]+)/); if(dat) d.iDate=de2iso(dat);
-  const per=txt.match(/Leistungszeitraum:\s*\n?\s*(\d{2}\.\d{2}\.\d{4})\s*[–\-]\s*(\d{2}\.\d{2}\.\d{4})/);
+  d.iNo=g(/(?:Rechnungsnummer:|Rechnung Nr\.)\s*\n?\s*([^\n]+)/);
+  const dat=g(/(?:Rechnungsdatum|Ausstellungsdatum):\s*\n?\s*([\d.]+)/); if(dat) d.iDate=de2iso(dat);
+  const per=txt.match(/Leistungszeitraum:\s*\n?\s*(\d{2}\.\d{2}\.\d{4})\s*(?:[–\-]|bis)\s*(\d{2}\.\d{2}\.\d{4})/);
   if(per){ d.iFrom=de2iso(per[1]); d.iTo=de2iso(per[2]); }
-  d.sGisa=g(/GISA-Zahl:\s*\n?\s*(\d+)/);
+  d.sGisa=g(/GISA(?:-Zahl)?:\s*\n?\s*(\d+)/);
   d.bIban=g(/IBAN:\s*\n?\s*([A-Z]{2}[0-9 ]{10,32})/);
   d.bBic=g(/BIC:\s*\n?\s*([A-Z0-9]{6,11})/);
   d.bOwner=g(/Kontoinhaber:\s*\n?\s*([^\n]+)/);
@@ -1341,7 +1418,7 @@ document.getElementById("importFile").addEventListener("change",async e=>{
     }
     if(d.sName && !ownsName(d.sName)){ alert(notOwnMsg(d.sName)); return; }
     applyImport(d,false);
-    const need={sName:"Absender",sStreet:"Adresse",rName:"Empfänger",bIban:"IBAN",iNo:"Rechnungsnr."};
+    const need={sName:"Absender",sStreet:"Adresse",rName:"Empfänger",iNo:"Rechnungsnr."};
     const miss=Object.keys(need).filter(k=>!d[k]).map(k=>need[k]);
     showToast(miss.length ? (S.lang==="en"?"Imported — not found: ":"Importiert — nicht gefunden: ")+miss.join(", ")
                           : t("✓ Rechnung importiert — alle Felder ausgefüllt"));
@@ -1432,40 +1509,8 @@ document.getElementById("autofillFile").addEventListener("change",async e=>{
 });
 
 /* ================= PDF ================= */
-function makePdf(){
-  if(!window.jspdf){ alert(t("PDF-Bibliothek lädt noch — bitte kurz warten (Internet nötig beim ersten Mal).")); return; }
-  const {net,vat,sum,rate} = calc();
-  const en=S.lang==="en";
-  /* every field that appears on the PDF is required (reference is generated automatically when empty) */
-  const REQUIRED=[
-    ["sName","Absender: Name","Sender: name"],["sJob","Absender: Tätigkeit","Sender: business activity"],
-    ["sStreet","Absender: Straße, Nr.","Sender: street"],["sCity","Absender: PLZ, Ort","Sender: postcode, city"],
-    ["sGisa","Absender: GISA-Zahl","Sender: GISA number"],
-    ["sVat","USt %","VAT %"],
-    ["rName","Empfänger: Firma / Name","Recipient: company / name"],["rAddr","Empfänger: Adresse","Recipient: address"],
-    ["iNo","Rechnungsnummer","Invoice number"],["iDate","Rechnungsdatum","Invoice date"],
-    ["iFrom","Leistungszeitraum von","Service period from"],["iTo","Leistungszeitraum bis","Service period to"],
-    ["iDesc","Leistungsbeschreibung","Service description"],
-    ["bOwner","Bank: Kontoinhaber","Bank: account holder"],["bIban","Bank: IBAN","Bank: IBAN"],["bBic","Bank: BIC","Bank: BIC"]
-  ];
-  const missing=REQUIRED.filter(([k])=>!String(S[k]??"").trim());
-  const problems=missing.map(([,de,e])=>en?e+" is missing":de+" fehlt");
-  if(S.iFrom&&S.iTo&&S.iFrom>S.iTo) problems.push(en?"Service period end is before its start":"Das Ende des Leistungszeitraums liegt vor dessen Beginn");
-  if(S.items.some(it=>(it.d||it.p)&&!String(it.d).trim())) problems.push(en?"A line item has no description":"Eine Position hat keine Beschreibung");
-  if(!S.items.some(it=>it.d.trim()&&lineTotal(it)!==0)) problems.push(en?"No line item with an amount":"Keine Position mit einem Betrag");
-  const foreign = String(S.sName||"").trim() && !ownsName(S.sName);
-  if(foreign) problems.push(notOwnMsg(S.sName.trim()));
-  document.querySelectorAll("input.invalid,textarea.invalid").forEach(el=>el.classList.remove("invalid"));
-  if(problems.length){
-    const els=[];
-    if(foreign) document.querySelectorAll('[data-k="sName"]').forEach(el=>{ el.classList.add("invalid"); els.push(el); });
-    missing.forEach(([k])=>document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>{ el.classList.add("invalid"); els.push(el); }));
-    alert((en?"The PDF cannot be created yet. Please fill in:\n\n":"Die PDF kann noch nicht erstellt werden. Bitte ausfüllen:\n\n")+problems.map(w=>"• "+w).join("\n"));
-    const inDrawer=els.some(el=>el.closest(".drawer"));
-    if(inDrawer && document.body.classList.contains("easy")) openDrawer(true);
-    else { const vis=els.find(el=>el.offsetParent); if(vis) vis.scrollIntoView({block:"center"}); }
-    return;
-  }
+/* old layout (before 12/2026) — kept as an alternative, selectable via the "PDF-Vorlage" switch */
+function pdfOld(net,vat,sum,rate){
   const NAVY=[26,60,94], LINE=[200,210,220], LIGHT=[238,242,246];
   const doc = new jspdf.jsPDF({unit:"mm",format:"a4"});
   const W=210, L=20, R=W-20; let y=20;
@@ -1536,6 +1581,146 @@ function makePdf(){
     const legal=doc.splitTextToSize("Rechtlicher Hinweis: Es wird keine Umsatzsteuer ausgewiesen, da der Rechnungsaussteller als Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG umsatzsteuerbefreit ist. (No VAT is charged as the sender qualifies for the small business exemption.)",R-L);
     doc.text(legal,L,y);
   }
+  return doc;
+}
+
+/* partner template layout (Musterrechnung 12/2026) */
+function pdfMuster(rate){
+  const NAVY=[20,40,70], GREY=[83,101,123], RULE=[74,126,187], BOX=[238,243,249], ALT=[246,248,251];
+  const doc = new jspdf.jsPDF({unit:"mm",format:"a4"});
+  const L=17, R=193, PH=297;
+  const money = n => fmtDe(n)+" €";
+  const rows = S.items.filter(it=>it.d||it.p);
+  const services = rows.filter(it=>!isTip(it)), tips = rows.filter(isTip);
+  const servNet = services.reduce((a,it)=>a+lineTotal(it),0);
+  const tipSum = tips.reduce((a,it)=>a+lineTotal(it),0);
+  const servVat = servNet*rate/100;
+  let y;
+
+  /* !! Layout and texts follow the partner's template (Musterrechnung, 12/2026) and are FIXED — never change, add or remove any of them. !! */
+  /* title + invoice meta */
+  doc.setFont("helvetica","bold").setFontSize(29).setTextColor(...NAVY).text("Rechnung",L,30);
+  doc.setDrawColor(...RULE).setLineWidth(.35).line(L,33.5,R,33.5);
+  doc.setFontSize(12).text("Rechnung Nr. "+S.iNo,L,41);
+  doc.setFont("helvetica","normal").setFontSize(10);
+  doc.text("Ausstellungsdatum: "+deDate(S.iDate),L,47);
+  doc.text("Leistungszeitraum: "+deDate(S.iFrom)+" bis "+deDate(S.iTo),L,52.5);
+
+  /* sender + recipient box */
+  const C2=107, CW=84, LH=6.1;
+  const wrap=(arr,size)=>{ doc.setFontSize(size); return arr.flatMap(v=>doc.splitTextToSize(String(v),CW)); };
+  doc.setFont("helvetica","bold");
+  const sNameL=wrap([S.sName],11), rNameL=wrap([S.rName],11);
+  doc.setFont("helvetica","normal");
+  const sRest=wrap([S.sStreet,S.sCity,"GISA: "+S.sGisa].map(v=>String(v||"").trim()).filter(Boolean),11);
+  const rRest=wrap((S.rAddr||"").split("\n").map(v=>v.trim()).filter(Boolean),11);
+  const boxTop=60, nLines=Math.max(sNameL.length+sRest.length, rNameL.length+rRest.length);
+  const boxH=11+nLines*LH;
+  doc.setFillColor(...BOX).rect(L,boxTop,R-L,boxH,"F");
+  doc.setFont("helvetica","bold").setFontSize(9).setTextColor(...GREY);
+  doc.text("RECHNUNGSAUSSTELLER",L+2,boxTop+5); doc.text("RECHNUNGSEMPFÄNGER",C2,boxTop+5);
+  const col=(x,names,rest)=>{
+    let yy=boxTop+11.5;
+    doc.setTextColor(...NAVY).setFontSize(11);
+    doc.setFont("helvetica","bold"); names.forEach(t=>{ doc.text(t,x,yy); yy+=LH; });
+    doc.setFont("helvetica","normal"); rest.forEach(t=>{ doc.text(t,x,yy); yy+=LH; });
+  };
+  col(L+2,sNameL,sRest); col(C2,rNameL,rRest);
+  y=boxTop+boxH+10;
+
+  /* service heading */
+  doc.setFont("helvetica","bold").setFontSize(15).setTextColor(...NAVY);
+  const head=doc.splitTextToSize(S.iDesc||"",R-L);
+  doc.text(head,L,y); y+=(head.length-1)*6.4+5;
+
+  /* items table */
+  doc.autoTable({
+    startY:y, margin:{left:L,right:210-R}, theme:"plain",
+    head:[["Leistung","Menge","Einzelpreis","Betrag"]],
+    body:services.map(it=>[it.d, it.q===""?"pauschal":it.q, it.q===""?"—":money(toNum(it.p)), money(lineTotal(it))]),
+    styles:{font:"helvetica",fontSize:11,cellPadding:{top:2.4,bottom:2.4,left:2,right:2},textColor:NAVY,lineWidth:0},
+    headStyles:{fillColor:NAVY,textColor:255,fontStyle:"bold"},
+    columnStyles:{1:{cellWidth:25,halign:"right"},2:{cellWidth:33,halign:"right"},3:{cellWidth:33,halign:"right"}},
+    didParseCell:d=>{
+      if(d.section==="head" && d.column.index>0) d.cell.styles.halign="right";
+      if(d.section==="body") d.cell.styles.fillColor = d.row.index%2===0 ? ALT : [255,255,255];
+    }
+  });
+  y=doc.lastAutoTable.finalY+5;
+
+  /* totals */
+  const need=h=>{ if(y+h>PH-15){ doc.addPage(); y=20; } };
+  const row=(label,amount,bold,fill)=>{
+    need(9.2);
+    if(fill) doc.setFillColor(...fill).rect(L,y,R-L,9.2,"F");
+    doc.setFont("helvetica",bold?"bold":"normal").setFontSize(11).setTextColor(...NAVY);
+    doc.text(label,L+2,y+6); doc.text(amount,R-2,y+6,{align:"right"});
+    y+=9.2;
+  };
+  if(rate!==0){
+    row("Netto-Gesamtbetrag",money(servNet),false);
+    row(`Umsatzsteuer (USt) ${rate.toLocaleString("de-AT")} %`,money(servVat),false);
+  }
+  row("Rechnungsbetrag für Zustellleistungen und Zuschläge",money(servNet+servVat),true);
+  if(tips.length){
+    row("Weiterleitung foodora-Kundentrinkgeld laut HKN-Abrechnung",money(tipSum),false);
+    const [fy,fm,fd]=(S.iFrom||"").split("-"), sameYear=fy===(S.iTo||"").slice(0,4);
+    const from=sameYear?`${fd}.${fm}.`:deDate(S.iFrom);
+    doc.setFontSize(9).setTextColor(...GREY);
+    const sub=doc.splitTextToSize(`${from} bis ${deDate(S.iTo)}. Durchlaufender Posten bei ${S.rName}.`,R-L-40);
+    need(sub.length*4+4);
+    doc.text(sub,L+2,y+3.2); y+=sub.length*4+3;
+  }
+  row("Gesamtauszahlung laut Abrechnung",money(servNet+servVat+tipSum),true,BOX);
+  y+=7;
+
+  /* VAT note (only at 0 %) */
+  if(rate===0){
+    need(12);
+    doc.setFont("helvetica","bold").setFontSize(10).setTextColor(...GREY)
+       .text("Umsatzsteuerhinweis für die Zustellleistungen laut Vorlage:",L,y);
+    doc.setFont("helvetica","normal").text("Keine Umsatzsteuer gemäß § 6 Abs. 1 Z 27 UStG 1994.",L,y+5.6);
+  }
+  return doc;
+}
+
+function makePdf(){
+  if(!window.jspdf){ alert(t("PDF-Bibliothek lädt noch — bitte kurz warten (Internet nötig beim ersten Mal).")); return; }
+  const {net,vat,sum,rate} = calc();
+  const en=S.lang==="en";
+  /* every field that appears on the PDF is required (reference is generated automatically when empty) */
+  const OLD = S.pdfStyle==="old";
+  const REQUIRED=[
+    ["sName","Absender: Name","Sender: name"],
+    ...(OLD?[["sJob","Absender: Tätigkeit","Sender: business activity"]]:[]),
+    ["sStreet","Absender: Straße, Nr.","Sender: street"],["sCity","Absender: PLZ, Ort","Sender: postcode, city"],
+    ["sGisa","Absender: GISA-Zahl","Sender: GISA number"],
+    ["sVat","USt %","VAT %"],
+    ["rName","Empfänger: Firma / Name","Recipient: company / name"],["rAddr","Empfänger: Adresse","Recipient: address"],
+    ["iNo","Rechnungsnummer","Invoice number"],["iDate","Rechnungsdatum","Invoice date"],
+    ["iFrom","Leistungszeitraum von","Service period from"],["iTo","Leistungszeitraum bis","Service period to"],
+    ["iDesc","Leistungsbeschreibung","Service description"],
+    ...(OLD?[["bOwner","Bank: Kontoinhaber","Bank: account holder"],["bIban","Bank: IBAN","Bank: IBAN"],["bBic","Bank: BIC","Bank: BIC"]]:[])
+  ];
+  const missing=REQUIRED.filter(([k])=>!String(S[k]??"").trim());
+  const problems=missing.map(([,de,e])=>en?e+" is missing":de+" fehlt");
+  if(S.iFrom&&S.iTo&&S.iFrom>S.iTo) problems.push(en?"Service period end is before its start":"Das Ende des Leistungszeitraums liegt vor dessen Beginn");
+  if(S.items.some(it=>(it.d||it.p)&&!String(it.d).trim())) problems.push(en?"A line item has no description":"Eine Position hat keine Beschreibung");
+  if(!S.items.some(it=>it.d.trim()&&lineTotal(it)!==0)) problems.push(en?"No line item with an amount":"Keine Position mit einem Betrag");
+  const foreign = String(S.sName||"").trim() && !ownsName(S.sName);
+  if(foreign) problems.push(notOwnMsg(S.sName.trim()));
+  document.querySelectorAll("input.invalid,textarea.invalid").forEach(el=>el.classList.remove("invalid"));
+  if(problems.length){
+    const els=[];
+    if(foreign) document.querySelectorAll('[data-k="sName"]').forEach(el=>{ el.classList.add("invalid"); els.push(el); });
+    missing.forEach(([k])=>document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>{ el.classList.add("invalid"); els.push(el); }));
+    alert((en?"The PDF cannot be created yet. Please fill in:\n\n":"Die PDF kann noch nicht erstellt werden. Bitte ausfüllen:\n\n")+problems.map(w=>"• "+w).join("\n"));
+    const inDrawer=els.some(el=>el.closest(".drawer"));
+    if(inDrawer && document.body.classList.contains("easy")) openDrawer(true);
+    else { const vis=els.find(el=>el.offsetParent); if(vis) vis.scrollIntoView({block:"center"}); }
+    return;
+  }
+  const doc = OLD ? pdfOld(net,vat,sum,rate) : pdfMuster(rate);
 
   /* embed the complete invoice data invisibly, so PDFs can be re-imported 1:1 */
   doc.setProperties({
@@ -1554,6 +1739,15 @@ function exportState(){
   keys.forEach(k=>d[k]=S[k]??"");
   return d;
 }
+/* PDF layout switch: "muster" (partner template, default) or "old" */
+function drawPdfStyle(){
+  const st=S.pdfStyle==="old"?"old":"muster";
+  document.querySelectorAll(".pdfseg button").forEach(b=>b.classList.toggle("on",b.dataset.style===st));
+}
+document.querySelectorAll(".pdfseg button").forEach(b=>b.addEventListener("click",()=>{
+  S.pdfStyle=b.dataset.style; drawPdfStyle(); calc(); save();
+}));
+drawPdfStyle();
 document.getElementById("makePdf").addEventListener("click",makePdf);
 document.getElementById("fabPdf").addEventListener("click",makePdf);
 
