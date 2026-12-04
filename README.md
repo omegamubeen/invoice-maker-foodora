@@ -44,7 +44,11 @@ Der **⬆ Import**-Button bietet zwei Wege:
 - **Alte Rechnung** — eine früher erstellte FAKTURA-PDF hochladen; alle Felder (Absender, Empfänger, Bank, Positionen …) werden ausgefüllt.
 - **Bestellungen automatisch ausfüllen** — die Foodora-Abrechnung („Abrechnungsvorbereitung“) hochladen; Zeitraum (inkl. Rechnungsnummer & Beschreibung) und die Positionen (Bestellungen, Boni, Trinkgeld) werden ausgefüllt. Positionen mit 0 € werden weggelassen.
 
-Alle Felder, die auf der PDF erscheinen, sind Pflicht (nur der Verwendungszweck wird bei Leerlassen automatisch erzeugt) — sonst wird kein PDF erstellt.
+Alle Felder, die auf der PDF erscheinen, sind Pflicht — sonst wird kein PDF erstellt.
+
+**PDF-Vorlage** (Schalter über „PDF erstellen“ bzw. im Profi-Modus unter Rechnungsdaten):
+- **Muster** (Standard) — nach der Musterrechnung des Partners: Aussteller/Empfänger-Kasten, Tabelle „Leistung / Menge / Einzelpreis / Betrag“, Trinkgeld als durchlaufender Posten (ohne USt) unter dem Rechnungsbetrag, „Gesamtauszahlung laut Abrechnung“. Keine Bankverbindung.
+- **Alt** — das bisherige Layout mit Bankverbindung (dort sind Tätigkeit und Bankdaten Pflicht).
 
 ## Login / Benutzer
 
